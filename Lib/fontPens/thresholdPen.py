@@ -1,6 +1,6 @@
 from fontTools.pens.basePen import AbstractPen
 
-from fontPens.penTools import distance
+from fontPens.penTools import distance, middlePoint
 
 
 class ThresholdPen(AbstractPen):
@@ -31,6 +31,11 @@ class ThresholdPen(AbstractPen):
             self._lastPt = pt3
 
     def qCurveTo(self, *points):
+        if points[-1] is None:
+            # A TrueType contour with no on-curve points has an implied start.
+            self.otherPen.qCurveTo(*points)
+            self._lastPt = middlePoint(points[-2], points[0])
+            return
         if self.threshold <= distance(points[-1], self._lastPt):
             self.otherPen.qCurveTo(*points)
             self._lastPt = points[-1]
@@ -94,6 +99,18 @@ def _testThresholdPen():
     pen.lineTo((100, 800))
     pen.closePath()
     pen.addComponent('a', (1.0, 0.0, 0.0, 1.0, 0.0, 0.0))
+    """
+
+
+def _testImpliedQuadraticContour():
+    """
+    >>> from fontTools.pens.recordingPen import RecordingPen
+    >>> result = RecordingPen()
+    >>> pen = ThresholdPen(result)
+    >>> pen.qCurveTo((0, 0), (20, 40), (40, 0), None)
+    >>> pen.closePath()
+    >>> result.value
+    [('qCurveTo', ((0, 0), (20, 40), (40, 0), None)), ('closePath', ())]
     """
 
 
